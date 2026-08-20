@@ -97,9 +97,16 @@ user as either `requesterId` or `addresseeId`.
 | latitude | nullable (geolocation may be denied/unavailable) |
 | longitude | nullable |
 | createdAt | timestamp |
-| audience | `public` \| `friends` \| `specific` |
+| isPublic | boolean — whether this Fore also appears in the global public feed |
 
 A Fore carries no free-text message — just the signal, location, and time.
+
+**Audience is a combination, not an enum.** A single Fore can target friends *and* be
+public at the same time. This is modeled by two independent facts: `isPublic` (does it hit
+the global feed?) and the set of `ForeRecipient` rows (which specific users receive it
+directly). "All friends" creates recipient rows for every friend; "specific friends"
+creates rows for the selected subset; "public" sets `isPublic = true`. Any combination is
+valid, including public-only (no recipient rows).
 
 ### ForeRecipient
 | field | notes |
@@ -129,8 +136,10 @@ read from the global feed rather than fanned out per user.
 1. Client requests browser geolocation → lat/long (graceful fallback if denied).
 2. User picks audience: **all friends**, **specific friends** (multi-select), and/or
    **public** — any combination.
-3. `POST /api/fores` with coords + audience. Server creates the Fore, fans out
-   `ForeRecipient` rows for targeted audiences, and pushes to the `Notifier`.
+3. `POST /api/fores` with coords + audience selection (`isPublic` flag and/or a set of
+   target friend ids; "all friends" expands to the full friends list server-side). The
+   server creates the Fore, sets `isPublic`, fans out `ForeRecipient` rows for the targeted
+   users, and pushes to the `Notifier`.
 
 ### Feed / receiving
 - **Your feed** = public Fores + Fores where you are a recipient, newest first. Each item
